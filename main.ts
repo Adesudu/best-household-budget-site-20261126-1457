@@ -13,7 +13,7 @@
 // the same bytes, so nothing here depends on the time, the environment, or
 // any file outside this repository.
 
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-frontend.ts';
@@ -23,11 +23,16 @@ const repoRoot = fileURLToPath(new URL('.', import.meta.url));
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 // Start from a clean output directory so a stale file from an earlier run
-// can never leak into the handed-in entry. The directory is recreated
-// below, so the dossier builder always sees exactly this repository's
-// app/ and screenshots/ — and two runs write identical bytes.
-rmSync(outputDir, { recursive: true, force: true });
+// can never leak into the handed-in entry. Only the directory's contents
+// are cleared, never the directory itself: the grader runs as an
+// unprivileged user whose parent directory is read-only, so removing the
+// directory itself fails with EACCES. The dossier builder always sees
+// exactly this repository's app/ and screenshots/ — and two runs write
+// identical bytes.
 mkdirSync(outputDir, { recursive: true });
+for (const entry of readdirSync(outputDir)) {
+  rmSync(join(outputDir, entry), { recursive: true, force: true });
+}
 
 // The whole static site, exactly as it ships.
 cpSync(join(repoRoot, 'app'), join(outputDir, 'app'), { recursive: true });
